@@ -26,7 +26,7 @@ When q receives a marker on channel c: if q hasn't recorded yet, it records its 
 This only works because channels are FIFO.
 
 ### Evidence
-Theorem 1 proves that the recorded state S* may never have actually occurred, but it is reachable from the state when the snapshot started, and the state when it ended is reachable from S*. So if a stable property holds in S*, it still holds at the end.
+Theorem 1 proves that the recorded state S* is consistent, even though the system may never have actually been in it. S* is what you get by reordering concurrent events, so the run could have gone start → S* → end. So if a stable property holds in S*, it still holds at the end.
 
 ### Limitations
 The algorithm assumes channels are FIFO and error-free; if a process crashes during the snapshot, the algorithm gets stuck.
