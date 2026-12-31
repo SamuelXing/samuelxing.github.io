@@ -40,13 +40,27 @@ It's [DLS](/posts/2026/11/partial-synchrony/) for crash faults: phase = proposal
 
 ### How would I design this myself?
 
-1. One acceptor decides. If it crashes, nothing can be decided, so use several acceptors and say a value is chosen when a majority accepts it. Two majorities always overlap, so with one vote each, only one value can win.
-2. One vote each is safe, but X gets 1 vote, Y gets 1 vote, the third acceptor crashes, and nobody can ever change. So acceptors must be allowed to accept more than once, and proposals need numbers to tell rounds apart.
-3. Voting again can choose a second value. So once v is chosen, every later round has to pick v too (P2).
-4. Nobody can see "chosen", since that needs a majority and messages get lost. Acceptors only know their own vote, so they can't enforce it. The proposer has to do it, before it sends anything.
-5. The proposer assumes something may already be chosen. It asks a majority what they accepted. A chosen value was accepted by some majority, and that majority overlaps the one it asked, so the value shows up. Reusing the highest-numbered one is safe (P2c).
-6. The answer can change right after asking, if someone accepts an older proposal. So the acceptors promise not to accept anything older. That's Phase 1.
-7. Promises must survive restarts, so acceptors write them to disk. Two proposers can keep outbidding each other, so pick one leader. By FLP, electing a leader needs timeouts.
+There are two goals that pull against each other. Safety: never choose two different values. Liveness: still choose a value when machines crash and messages get lost. Each simple design only gets one of them, so each step fixes the other side.
+
+1. **One machine decides.** Safe, but if it crashes nothing gets decided. Fix liveness: use several acceptors, and a value is chosen when a majority accepts it.
+2. **Each acceptor votes once.** Still safe, because two majorities overlap. But X gets 1 vote, Y gets 1 vote, the third acceptor crashes, and nobody can change. Fix liveness: let acceptors accept more than once, and give each proposal a unique number. Each number has one value.
+3. **Acceptors can change votes.** Now it can't get stuck, but X can be chosen and then Y chosen in a later round. Fix safety: once v is chosen, every later round must pick v (P2).
+4. **Who enforces that?** Acceptors only know their own vote, so they can't. The proposer can't see "chosen" either, but it can ask before it proposes. Fix safety: ask a majority what they accepted and use the highest-numbered value, or your own if there is none (P2c). If v was chosen, that majority overlaps the one you asked, so v shows up. The proposer never needs to know whether v was chosen.
+5. **The answer can go stale.** Someone can accept an older proposal right after you ask. Fix safety: acceptors promise not to accept anything numbered below n (Phase 1). An acceptor then only checks numbers, never values.
+6. **Two proposers keep cancelling each other.** Fix liveness: one leader proposes.
+7. **Electing a leader.** By FLP this needs timeouts or randomness. So Paxos is always safe, but only makes progress when the system is stable enough to have one leader.
+8. **Restarts.** An acceptor that forgets a promise breaks safety. Fix: write promises and accepted values to disk before replying.
+
+| Step | Design | Safe | Live | Next fix |
+|---|---|---|---|---|
+| 1 | One machine decides | ✓ | ✗ | Many acceptors, majority wins |
+| 2 | Vote once | ✓ | ✗ | Vote again, with numbers |
+| 3 | Change votes freely | ✗ | ✓ | Once chosen, always the same value |
+| 4 | Ask a majority, reuse the highest value | ✓ | ✓ | The answer can go stale |
+| 5 | Add the promise (Phase 1) | ✓ | ✓ | Proposers can cancel each other |
+| 6 | One leader | ✓ | ✓ | How to elect it? |
+| 7 | Elect with timeouts | ✓ | ✓ when stable | Restarts can lose promises |
+| 8 | Save promises to disk | ✓ | ✓ when stable | |
 
 ### Example: a value survives a crash
 
